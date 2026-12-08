@@ -72,8 +72,66 @@
   {% endif %}
 </div>
 
+<!-- 6-Team Voting Availability Overview -->
+<section style="margin-bottom:1.75rem;" id="audience-team-cards">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+    <h2 style="font-size:1.25rem;">Teams — Voting Status</h2>
+    <span style="font-size:0.82rem; color:var(--text-secondary);">Select any open team to rate its presenters</span>
+  </div>
+  <div class="grid-3">
+    {% for team in teams %}
+      {% set team_open = (is_editable and team.voting_enabled == 1) %}
+      <div
+        class="glass-card card-pad team-status-card {{ 'is-open' if team_open else 'is-closed' }}"
+        data-overview-card="{{ team.id }}"
+      >
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.65rem;">
+          <div>
+            <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--gold-soft); font-weight:700;">
+              Team {{ team.team_number }} • Order #{{ team.presentation_order }}
+            </div>
+            <h3 style="font-size:1.12rem; margin-top:0.2rem;">{{ team.name }}</h3>
+          </div>
+          <span
+            class="status-pill {{ 'status-open' if team_open else 'status-closed' }}"
+            data-overview-pill="{{ team.id }}"
+            style="font-size:0.7rem;"
+          >
+            {% if not team_open %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            {% else %}
+              <span class="status-dot"></span>
+            {% endif %}
+            <span data-overview-status-text="{{ team.id }}">{{ 'Voting Open' if team_open else 'Voting Closed' }}</span>
+          </span>
+        </div>
+
+        <p style="font-size:0.84rem; color:var(--text-secondary); margin:0.55rem 0 0.9rem;">{{ team.topic }}</p>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.6rem;">
+          <span class="font-mono" style="font-size:0.78rem; color:var(--text-muted);" data-overview-count="{{ team.id }}">
+            0/{{ team.members|length }} rated
+          </span>
+          <button
+            type="button"
+            class="btn btn-sm {{ 'btn-primary' if team_open else 'btn-glass' }}"
+            data-rate-team-btn="{{ team.id }}"
+            {% if not team_open %}disabled{% endif %}
+          >
+            {{ 'Rate Team' if team_open else 'Voting Not Active' }}
+          </button>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 <div class="team-tabs" id="team-tabs">
   {% for team in teams %}
+    {% set team_open = (is_editable and team.voting_enabled == 1) %}
     <button
       type="button"
       class="team-tab {% if loop.first %}active{% endif %}"
@@ -81,6 +139,7 @@
     >
       <span>#{{ team.presentation_order }} {{ team.name }}</span>
       <span class="font-mono" style="font-size:0.75rem; opacity:0.85;" data-team-count="{{ team.id }}">0/{{ team.members|length }}</span>
+      <span style="font-size:0.68rem; opacity:0.85;" data-tab-lock="{{ team.id }}">{{ '' if team_open else '🔒' }}</span>
     </button>
   {% endfor %}
   <button type="button" class="team-tab" data-team-filter="all">Show All 6 Teams</button>
@@ -88,15 +147,21 @@
 
 <div id="teams-container">
   {% for team in teams %}
+    {% set team_open = (is_editable and team.voting_enabled == 1) %}
     <section
-      class="team-voting-section"
+      class="team-voting-section {{ '' if team_open else 'team-locked' }}"
       data-team-section="{{ team.id }}"
       style="{% if not loop.first %}display:none;{% endif %} margin-bottom:2.2rem;"
     >
-      <div class="glass-card card-pad" style="margin-bottom:1.25rem; border-color:var(--border-violet);">
+      <div class="glass-card card-pad" style="margin-bottom:1.25rem; border-color:{{ 'var(--border-violet)' if team_open else 'var(--border-subtle)' }};">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
           <div>
-            <span class="order-badge">Presentation #{{ team.presentation_order }} of 6 • Team #{{ team.team_number }}</span>
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+              <span class="order-badge">Presentation #{{ team.presentation_order }} of 6 • Team #{{ team.team_number }}</span>
+              <span class="status-pill {{ 'status-open' if team_open else 'status-closed' }}" data-section-pill="{{ team.id }}" style="font-size:0.72rem;">
+                {{ 'Voting Open' if team_open else 'Voting Closed' }}
+              </span>
+            </div>
             <h2 style="font-size:1.65rem; margin-top:0.55rem;">{{ team.name }}</h2>
             <p style="color:var(--text-secondary); margin:0.25rem 0 0;">Topic: {{ team.topic }}</p>
           </div>
@@ -108,6 +173,15 @@
               <button type="button" class="btn btn-glass btn-sm" data-jump-team="{{ teams[loop.index0 + 1].id }}">Next Team &rarr;</button>
             {% endif %}
           </div>
+        </div>
+        <div
+          class="flash flash-warning"
+          data-team-locked-banner="{{ team.id }}"
+          style="margin-top:0.9rem; margin-bottom:0; {{ 'display:none;' if team_open else '' }}"
+        >
+          <span>
+            <strong>Voting Closed:</strong> The organiser has turned voting OFF for {{ team.name }}. Ratings for this team are disabled until the organiser enables it.
+          </span>
         </div>
       </div>
 
@@ -138,8 +212,9 @@
                           type="button"
                           class="star-btn {% if val and star <= val %}active{% endif %}"
                           data-star="{{ star }}"
+                          data-team-star="{{ team.id }}"
                           aria-label="{{ star }} star{% if star > 1 %}s{% endif %}"
-                          {% if not is_editable %}disabled{% endif %}
+                          {% if not team_open %}disabled{% endif %}
                         >
                           <svg viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12 2.25l2.95 6.08 6.71.97-4.86 4.73 1.15 6.68L12 17.56l-5.95 3.15 1.15-6.68L2.34 9.3l6.71-.97L12 2.25z"/>
@@ -188,8 +263,9 @@
     teams: {{ teams | tojson }},
     initialRatings: {{ ratings_map | tojson }},
     draftUrl: "{{ url_for('main.api_save_draft') }}",
-    submitUrl: "{{ url_for('main.api_submit_ballot') }}"
+    submitUrl: "{{ url_for('main.api_submit_ballot') }}",
+    votingStatusUrl: "{{ url_for('main.api_voting_status') }}"
   };
 </script>
-<script src="{{ url_for('static', filename='js/voting.js') }}?v=3"></script>
+<script src="{{ url_for('static', filename='js/voting.js') }}?v=4"></script>
 {% endblock %}

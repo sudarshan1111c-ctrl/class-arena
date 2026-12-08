@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS teams (
     topic TEXT NOT NULL,
     presentation_order INTEGER NOT NULL CHECK (presentation_order BETWEEN 1 AND 6),
     tagline TEXT NOT NULL DEFAULT '',
+    voting_enabled INTEGER NOT NULL DEFAULT 1 CHECK (voting_enabled IN (0, 1)),
     updated_at TEXT NOT NULL
 );
 
@@ -209,10 +210,19 @@ DEFAULT_TEAMS = [
 ]
 
 
+def _ensure_migrations(db: sqlite3.Connection) -> None:
+    cols = {row[1] for row in db.execute("PRAGMA table_info(teams)").fetchall()}
+    if "voting_enabled" not in cols:
+        db.execute(
+            "ALTER TABLE teams ADD COLUMN voting_enabled INTEGER NOT NULL DEFAULT 1 CHECK (voting_enabled IN (0, 1))"
+        )
+
+
 def init_db(app) -> None:
     with app.app_context():
         db = get_db()
         db.executescript(SCHEMA_SQL)
+        _ensure_migrations(db)
         seed_defaults(db, app)
         db.commit()
 

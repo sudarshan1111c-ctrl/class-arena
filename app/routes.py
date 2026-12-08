@@ -355,26 +355,34 @@ def _compute_ballot_progress(db, ballot_id: int) -> dict:
     }
 
 
-def _apply_ratings_payload(db, ballot_id: int, ratings_payload: dict) -> tuple[bool, str | None]:
+def _apply_ratings_payload(
+    db, ballot_id: int, ratings_payload: dict
+) -> tuple[bool, str | None, int]:
     if not isinstance(ratings_payload, dict):
-        return False, "Ratings payload must be an object keyed by member ID."
+        return False, "Ratings payload must be an object keyed by member ID.", 400
 
-    valid_member_ids = {
-        row[0] for row in db.execute("SELECT id FROM team_members").fetchall()
-    }
+    member_rows = db.execute(
+        """
+        SELECT tm.id, tm.team_id, t.name AS team_name, t.voting_enabled
+        FROM team_members tm
+        INNER JOIN teams t ON t.id = tm.team_id
+        """
+    ).fetchall()
+    member_meta = {row["id"]: dict(row) for row in member_rows}
+    existing_map = _get_ratings_map(db, ballot_id)
     now = utc_now_iso()
 
     for raw_member_id, criteria_dict in ratings_payload.items():
         try:
             member_id = int(raw_member_id)
         except (TypeError, ValueError):
-            return False, f"Invalid member ID: {raw_member_id}"
+            return False, f"Invalid member ID: {raw_member_id}", 400
 
-        if member_id not in valid_member_ids:
-            return False, f"Unknown member ID: {member_id}"
+        if member_id not in member_meta:
+            return False, f"Unknown member ID: {member_id}", 400
 
         if not isinstance(criteria_dict, dict):
-            return False, f"Invalid criteria format for member {member_id}"
+            return False, f"Invalid criteria format for member {member_id}", 400
 
         cleaned = {}
         for key in CRITERIA_KEYS:
@@ -383,14 +391,25 @@ def _apply_ratings_payload(db, ballot_id: int, ratings_payload: dict) -> tuple[b
                 cleaned[key] = None
             else:
                 if isinstance(val, bool):
-                    return False, f"Invalid rating value for {key}"
+                    return False, f"Invalid rating value for {key}", 400
                 try:
                     ival = int(val)
                 except (TypeError, ValueError):
-                    return False, f"Invalid rating value for {key}"
+                    return False, f"Invalid rating value for {key}", 400
                 if ival < 1 or ival > 5:
-                    return False, f"Rating for {key} must be between 1 and 5."
+                    return False, f"Rating for {key} must be between 1 and 5.", 400
                 cleaned[key] = ival
+
+        meta = member_meta[member_id]
+        existing_vals = existing_map.get(member_id) or {k: None for k in CRITERIA_KEYS}
+        if meta["voting_enabled"] != 1:
+            if any(cleaned[k] != existing_vals.get(k) for k in CRITERIA_KEYS):
+                return (
+                    False,
+                    f"Voting is currently OFF for {meta['team_name']}. Ratings for this team cannot be added or modified.",
+                    403,
+                )
+            continue
 
         db.execute(
             """
@@ -419,7 +438,7 @@ def _apply_ratings_payload(db, ballot_id: int, ratings_payload: dict) -> tuple[b
         )
 
     db.execute("UPDATE ballots SET updated_at = ? WHERE id = ?", (now, ballot_id))
-    return True, None
+    return True, None, 200
 
 
 @bp.route("/vote")
@@ -462,10 +481,10 @@ def api_save_draft():
 
     data = request.get_json(silent=True) or {}
     ratings_payload = data.get("ratings", {})
-    ok, err = _apply_ratings_payload(db, ballot["id"], ratings_payload)
+    ok, err, code = _apply_ratings_payload(db, ballot["id"], ratings_payload)
     if not ok:
         db.rollback()
-        return jsonify({"error": err}), 400
+        return jsonify({"error": err}), code
 
     db.commit()
     progress = _compute_ballot_progress(db, ballot["id"])
@@ -486,10 +505,10 @@ def api_submit_ballot():
 
     data = request.get_json(silent=True) or {}
     if "ratings" in data and isinstance(data["ratings"], dict):
-        ok, err = _apply_ratings_payload(db, ballot["id"], data["ratings"])
+        ok, err, code = _apply_ratings_payload(db, ballot["id"], data["ratings"])
         if not ok:
             db.rollback()
-            return jsonify({"error": err}), 400
+            return jsonify({"error": err}), code
         db.commit()
 
     # Strictly enforce all 36 members x 5 criteria = 180 ratings
@@ -601,6 +620,29 @@ def live_presentation():
 def api_live_status():
     db = get_db()
     return jsonify(_build_live_payload(db))
+
+
+@bp.route("/api/voting-status")
+def api_voting_status():
+    db = get_db()
+    settings = get_event_settings(db)
+    teams = db.execute(
+        "SELECT id, team_number, name, voting_enabled FROM teams ORDER BY presentation_order ASC"
+    ).fetchall()
+    return jsonify(
+        {
+            "voting_status": settings["voting_status"],
+            "teams": [
+                {
+                    "id": t["id"],
+                    "team_number": t["team_number"],
+                    "name": t["name"],
+                    "voting_enabled": bool(t["voting_enabled"]),
+                }
+                for t in teams
+            ],
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -963,6 +1005,67 @@ def organiser_set_live_team():
     db.commit()
     flash(f"Live Presentation Mode switched to: {team['name']}", "success")
     return redirect(url_for("main.organiser_dashboard"))
+
+
+@bp.route("/organiser/teams/<int:team_id>/voting", methods=["POST"])
+@organiser_required
+def organiser_toggle_team_voting(team_id: int):
+    db = get_db()
+    team = db.execute(
+        "SELECT id, team_number, name, voting_enabled FROM teams WHERE id = ?",
+        (team_id,),
+    ).fetchone()
+    if not team:
+        if _wants_json():
+            return jsonify({"error": "Team not found."}), 404
+        flash("Team not found.", "error")
+        return redirect(url_for("main.organiser_dashboard"))
+
+    data = request.get_json(silent=True) or {}
+    if "voting_enabled" in data:
+        new_val = 1 if bool(data["voting_enabled"]) else 0
+    elif "voting_enabled" in request.form:
+        new_val = 1 if request.form.get("voting_enabled") in ("1", "true", "on") else 0
+    else:
+        new_val = 0 if team["voting_enabled"] == 1 else 1
+
+    db.execute(
+        "UPDATE teams SET voting_enabled = ?, updated_at = ? WHERE id = ?",
+        (new_val, utc_now_iso(), team_id),
+    )
+    db.commit()
+
+    state_label = "ON" if new_val == 1 else "OFF"
+    if _wants_json():
+        return jsonify(
+            {
+                "ok": True,
+                "team_id": team_id,
+                "team_number": team["team_number"],
+                "team_name": team["name"],
+                "voting_enabled": bool(new_val),
+                "label": state_label,
+            }
+        )
+
+    flash(f"TEAM {team['team_number']} ({team['name']}) voting turned {state_label}.", "success")
+    return redirect(url_for("main.organiser_dashboard") + "#team-voting-control")
+
+
+@bp.route("/organiser/teams/voting-all", methods=["POST"])
+@organiser_required
+def organiser_set_all_teams_voting():
+    raw_state = request.form.get("voting_enabled", "1")
+    new_val = 1 if raw_state in ("1", "true", "on") else 0
+    db = get_db()
+    db.execute(
+        "UPDATE teams SET voting_enabled = ?, updated_at = ?",
+        (new_val, utc_now_iso()),
+    )
+    db.commit()
+    state_label = "ON" if new_val == 1 else "OFF"
+    flash(f"Voting turned {state_label} for all 6 teams.", "success")
+    return redirect(url_for("main.organiser_dashboard") + "#team-voting-control")
 
 
 @bp.route("/organiser/lifecycle", methods=["POST"])

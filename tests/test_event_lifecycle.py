@@ -455,6 +455,110 @@ class ClassArenaLifecycleTest(unittest.TestCase):
         )
         self.assertEqual(res3_dup.status_code, 409)
 
+    def test_team_wise_voting_control(self):
+        org_csrf = self._login_organiser()
+        self.org_client.post(
+            "/organiser/lifecycle",
+            data={"csrf_token": org_csrf, "action": "start_voting"},
+            follow_redirects=True,
+        )
+
+        # Organiser dashboard shows Team Voting Control section
+        org_html = self.org_client.get("/organiser").data.decode("utf-8")
+        self.assertIn("Team Voting Control", org_html)
+        self.assertIn("Voting: ON", org_html)
+
+        aud_csrf = self._login_audience(self.aud1_client, "9777766666", "Team Toggle Tester")
+        members_by_team = self._get_all_member_ids_by_team()
+
+        with self.app.app_context():
+            db = get_db()
+            t2_id = db.execute("SELECT id FROM teams WHERE team_number = 2").fetchone()[0]
+
+        # Organiser turns OFF voting for Team 2 via JSON toggle endpoint
+        toggle_off = self.org_client.post(
+            f"/organiser/teams/{t2_id}/voting",
+            json={"voting_enabled": False},
+            headers={"X-CSRF-Token": org_csrf},
+        )
+        self.assertEqual(toggle_off.status_code, 200)
+        self.assertFalse(toggle_off.get_json()["voting_enabled"])
+
+        # Audience /api/voting-status and /vote reflect Team 2 OFF and Team 1 ON
+        vstatus = self.aud1_client.get("/api/voting-status").get_json()
+        by_num = {t["team_number"]: t["voting_enabled"] for t in vstatus["teams"]}
+        self.assertTrue(by_num[1])
+        self.assertFalse(by_num[2])
+
+        vote_html = self.aud1_client.get("/vote").data.decode("utf-8")
+        self.assertIn("Voting Open", vote_html)
+        self.assertIn("Voting Closed", vote_html)
+        self.assertIn("Voting Not Active", vote_html)
+
+        # Audience cannot rate Team 2 while OFF (403)
+        t2_member = members_by_team[2][0]
+        blocked = self.aud1_client.post(
+            "/api/vote/draft",
+            json={"ratings": {str(t2_member): {k: 5 for k in CRITERIA_KEYS}}},
+            headers={"X-CSRF-Token": aud_csrf},
+        )
+        self.assertEqual(blocked.status_code, 403)
+
+        # Audience CAN rate Team 1 while Team 1 is ON
+        t1_member = members_by_team[1][0]
+        allowed = self.aud1_client.post(
+            "/api/vote/draft",
+            json={"ratings": {str(t1_member): {k: 4 for k in CRITERIA_KEYS}}},
+            headers={"X-CSRF-Token": aud_csrf},
+        )
+        self.assertEqual(allowed.status_code, 200)
+
+        # Organiser turns Team 2 back ON -> audience can now rate Team 2
+        toggle_on = self.org_client.post(
+            f"/organiser/teams/{t2_id}/voting",
+            json={"voting_enabled": True},
+            headers={"X-CSRF-Token": org_csrf},
+        )
+        self.assertEqual(toggle_on.status_code, 200)
+        self.assertTrue(toggle_on.get_json()["voting_enabled"])
+
+        allowed_t2 = self.aud1_client.post(
+            "/api/vote/draft",
+            json={"ratings": {str(t2_member): {k: 5 for k in CRITERIA_KEYS}}},
+            headers={"X-CSRF-Token": aud_csrf},
+        )
+        self.assertEqual(allowed_t2.status_code, 200)
+
+        # Turn Team 2 OFF again -> modifying Team 2 fails (403), but untouched Team 2 + updating Team 1 succeeds
+        self.org_client.post(
+            f"/organiser/teams/{t2_id}/voting",
+            json={"voting_enabled": False},
+            headers={"X-CSRF-Token": org_csrf},
+        )
+        modify_locked_t2 = self.aud1_client.post(
+            "/api/vote/draft",
+            json={"ratings": {str(t2_member): {k: 1 for k in CRITERIA_KEYS}}},
+            headers={"X-CSRF-Token": aud_csrf},
+        )
+        self.assertEqual(modify_locked_t2.status_code, 403)
+
+        # Turn All OFF and Turn All ON endpoints
+        self.org_client.post(
+            "/organiser/teams/voting-all",
+            data={"csrf_token": org_csrf, "voting_enabled": "0"},
+            follow_redirects=True,
+        )
+        all_off = self.aud1_client.get("/api/voting-status").get_json()["teams"]
+        self.assertTrue(all(not t["voting_enabled"] for t in all_off))
+
+        self.org_client.post(
+            "/organiser/teams/voting-all",
+            data={"csrf_token": org_csrf, "voting_enabled": "1"},
+            follow_redirects=True,
+        )
+        all_on = self.aud1_client.get("/api/voting-status").get_json()["teams"]
+        self.assertTrue(all(t["voting_enabled"] for t in all_on))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

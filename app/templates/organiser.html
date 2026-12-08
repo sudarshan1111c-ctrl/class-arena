@@ -141,6 +141,77 @@
   </section>
 </div>
 
+<!-- Team-Wise Voting Control -->
+<section class="glass-card card-pad" id="team-voting-control" style="margin-bottom:2rem; border-color:var(--border-gold);">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.25rem;">
+    <div>
+      <h2 style="font-size:1.45rem;">Team Voting Control</h2>
+      <p style="color:var(--text-secondary); font-size:0.88rem; margin:0.25rem 0 0;">
+        Independently turn audience voting <strong>ON</strong> or <strong>OFF</strong> for each of the 6 teams.
+      </p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <form method="post" action="{{ url_for('main.organiser_set_all_teams_voting') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="voting_enabled" value="1" />
+        <button type="submit" class="btn btn-glass btn-sm">Turn All ON</button>
+      </form>
+      <form method="post" action="{{ url_for('main.organiser_set_all_teams_voting') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="voting_enabled" value="0" />
+        <button type="submit" class="btn btn-danger btn-sm">Turn All OFF</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    {% for team in teams %}
+      <div
+        class="glass-card card-pad team-control-card {{ 'is-on' if team.voting_enabled else 'is-off' }}"
+        data-control-card="{{ team.id }}"
+      >
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem;">
+          <div>
+            <div style="font-size:0.76rem; color:var(--gold-soft); font-weight:700; letter-spacing:0.1em; text-transform:uppercase;">
+              TEAM {{ team.team_number }}
+            </div>
+            <h3 style="font-size:1.18rem; margin-top:0.2rem;">{{ team.name }}</h3>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.25rem;">
+              Order #{{ team.presentation_order }} • {{ team.members|length }} members
+            </div>
+          </div>
+
+          <label class="toggle-switch" title="Toggle voting for {{ team.name }}">
+            <input
+              type="checkbox"
+              class="team-voting-toggle"
+              data-team-id="{{ team.id }}"
+              data-toggle-url="{{ url_for('main.organiser_toggle_team_voting', team_id=team.id) }}"
+              {% if team.voting_enabled %}checked{% endif %}
+              aria-label="Toggle voting for TEAM {{ team.team_number }} {{ team.name }}"
+            />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div style="margin-top:1rem; padding-top:0.75rem; border-top:1px solid rgba(255,255,255,0.06); display:flex; justify-content:space-between; align-items:center;">
+          <span
+            class="status-pill {{ 'status-open' if team.voting_enabled else 'status-closed' }}"
+            data-control-status="{{ team.id }}"
+            style="font-size:0.74rem;"
+          >
+            <span class="status-dot"></span>
+            <span data-control-label="{{ team.id }}">Voting: {{ 'ON' if team.voting_enabled else 'OFF' }}</span>
+          </span>
+          <span style="font-size:0.78rem; color:var(--text-muted);" data-control-note="{{ team.id }}">
+            {{ 'Audience can rate' if team.voting_enabled else 'Locked for audience' }}
+          </span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 <!-- Event Metadata Editor -->
 <section class="glass-card card-pad" style="margin-bottom:2rem;">
   <h2 style="font-size:1.35rem; margin-bottom:1rem;">Event Title, Date &amp; Venue</h2>
@@ -379,6 +450,59 @@
       e.preventDefault();
       alert("Each team must have a unique presentation order from #1 to #6.");
     }
+  });
+
+  // Team-Wise Voting ON/OFF Toggle Switches
+  const orgCsrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  document.querySelectorAll(".team-voting-toggle").forEach((checkbox) => {
+    checkbox.addEventListener("change", async () => {
+      const teamId = checkbox.dataset.teamId;
+      const url = checkbox.dataset.toggleUrl;
+      const desired = checkbox.checked;
+      checkbox.disabled = true;
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": orgCsrfToken,
+          },
+          body: JSON.stringify({ voting_enabled: desired }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          checkbox.checked = !desired;
+          alert(data.error || "Could not update team voting status.");
+          return;
+        }
+
+        const isOn = Boolean(data.voting_enabled);
+        const card = document.querySelector(`[data-control-card="${teamId}"]`);
+        const pill = document.querySelector(`[data-control-status="${teamId}"]`);
+        const label = document.querySelector(`[data-control-label="${teamId}"]`);
+        const note = document.querySelector(`[data-control-note="${teamId}"]`);
+
+        if (card) {
+          card.classList.toggle("is-on", isOn);
+          card.classList.toggle("is-off", !isOn);
+        }
+        if (pill) {
+          pill.className = `status-pill ${isOn ? "status-open" : "status-closed"}`;
+        }
+        if (label) {
+          label.textContent = `Voting: ${isOn ? "ON" : "OFF"}`;
+        }
+        if (note) {
+          note.textContent = isOn ? "Audience can rate" : "Locked for audience";
+        }
+      } catch (err) {
+        checkbox.checked = !desired;
+        alert("Network error while updating team voting status.");
+      } finally {
+        checkbox.disabled = false;
+      }
+    });
   });
 </script>
 {% endblock %}
