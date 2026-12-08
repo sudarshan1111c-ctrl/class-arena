@@ -158,12 +158,54 @@ CREATE INDEX IF NOT EXISTS idx_ratings_member ON ratings(member_id);
 
 
 DEFAULT_TEAMS = [
-    (1, "Team 1 — Apex Vanguard", "AI-Driven Sustainable Smart Campuses", "Pioneering intelligent campus infrastructure", 1),
-    (2, "Team 2 — Quantum Pulse", "Next-Gen Cybersecurity in Edge Computing", "Zero-trust defense for hyperconnected devices", 2),
-    (3, "Team 3 — Solaris Collective", "Decentralized Microgrids & Clean Energy", "Resilient energy autonomy for communities", 3),
-    (4, "Team 4 — Neural Horizon", "Assistive Healthcare Diagnostics via Vision", "Accessible clinical intelligence at the point of care", 4),
-    (5, "Team 5 — Aether Dynamics", "Autonomous Urban Mobility & Traffic Flow", "Reimagining congestion-free city transit", 5),
-    (6, "Team 6 — Obsidian Forge", "FinTech Inclusion & Instant Micro-Credit", "Transparent financial tools for emerging creators", 6),
+    (
+        1,
+        "SIX UNDER PRSSURE",
+        "Presentation Topic 1",
+        "Team 1 Presentation",
+        1,
+        ["AASTHA", "ADITHYAN", "ASTHIK", "CHAITHRA", "CHAITHRA D", "CHAMEEKSHA"],
+    ),
+    (
+        2,
+        "LADY LEGENDS",
+        "Presentation Topic 2",
+        "Team 2 Presentation",
+        2,
+        ["NISHA", "RASIGA", "SAHANA", "SANJANA", "SUCHITHRA", "UMA", "VINDHYA"],
+    ),
+    (
+        3,
+        "SIX STARS",
+        "Presentation Topic 3",
+        "Team 3 Presentation",
+        3,
+        ["MANU", "MANOJ", "KRISHNANANDANA", "LIKITH", "HARSHA", "GAYTHRI"],
+    ),
+    (
+        4,
+        "INNOVATORS",
+        "Presentation Topic 4",
+        "Team 4 Presentation",
+        4,
+        ["SHRAVYA", "SHASHNAK", "SHARATH", "SPOORTHI", "RAHUL", "SAHRUDA"],
+    ),
+    (
+        5,
+        "VINTAGE VISSION",
+        "Presentation Topic 5",
+        "Team 5 Presentation",
+        5,
+        ["KSHAMA", "KIRAN V", "HITHAISHI", "HEZWIN", "HEMANTH", "DEEPTHI"],
+    ),
+    (
+        6,
+        "REVIVE SQUAD",
+        "Presentation Topic 6",
+        "Team 6 Presentation",
+        6,
+        ["VINISHA", "THANUSHREE", "VISHAL", "VISMITHA", "ANAGHA", "BHASKAR"],
+    ),
 ]
 
 
@@ -194,10 +236,10 @@ def seed_defaults(db: sqlite3.Connection, app) -> None:
             ),
         )
 
-    # Ensure 6 teams & 36 members exist
+    # Ensure 6 teams & all presenters exist
     team_count = db.execute("SELECT COUNT(*) FROM teams").fetchone()[0]
     if team_count == 0:
-        for team_num, name, topic, tagline, order in DEFAULT_TEAMS:
+        for team_num, name, topic, tagline, order, member_names in DEFAULT_TEAMS:
             cur = db.execute(
                 """
                 INSERT INTO teams (team_number, name, topic, presentation_order, tagline, updated_at)
@@ -206,13 +248,13 @@ def seed_defaults(db: sqlite3.Connection, app) -> None:
                 (team_num, name, topic, order, tagline, now),
             )
             team_id = cur.lastrowid
-            for slot in range(1, 7):
+            for slot, member_name in enumerate(member_names, start=1):
                 db.execute(
                     """
                     INSERT INTO team_members (team_id, member_slot, name, role, updated_at)
                     VALUES (?, ?, ?, ?, ?)
                     """,
-                    (team_id, slot, f"Team {team_num} Member {slot}", f"Presenter {slot}", now),
+                    (team_id, slot, member_name, f"Presenter {slot}", now),
                 )
 
     # Ensure event settings singleton exists

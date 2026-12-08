@@ -70,7 +70,7 @@ class ClassArenaLifecycleTest(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertIn(b"Rate All 36 Presenters", resp.data)
+        self.assertIn(b"Rate All 37 Presenters", resp.data)
         return extract_csrf(resp.data)
 
     def _get_all_member_ids_by_team(self):
@@ -198,15 +198,18 @@ class ClassArenaLifecycleTest(unittest.TestCase):
         self.assertEqual(partial_resp.status_code, 200)
         self.assertEqual(partial_resp.get_json()["progress"]["rated_criteria"], 2)
 
+        total_members = sum(len(m_ids) for m_ids in members_by_team.values())
+        self.assertEqual(total_members, 37)
+
         incomplete_submit = self.aud1_client.post(
             "/api/vote/submit",
             json={},
             headers={"X-CSRF-Token": aud1_csrf},
         )
         self.assertEqual(incomplete_submit.status_code, 400)
-        self.assertEqual(incomplete_submit.get_json()["missing_count"], 36)
+        self.assertEqual(incomplete_submit.get_json()["missing_count"], total_members)
 
-        # 5. Rate all 36 members (180 ratings) and submit ballot
+        # 5. Rate all members (total_members * 5 criteria) and submit ballot
         # Give Team 2 all 5s, Team 1 all 4s, Teams 3..6 all 3s
         full_ratings_aud1 = {}
         for team_num, m_ids in members_by_team.items():
@@ -220,7 +223,7 @@ class ClassArenaLifecycleTest(unittest.TestCase):
             headers={"X-CSRF-Token": aud1_csrf},
         )
         self.assertEqual(submit_resp.status_code, 200)
-        self.assertEqual(submit_resp.get_json()["progress"]["rated_criteria"], 180)
+        self.assertEqual(submit_resp.get_json()["progress"]["rated_criteria"], total_members * 5)
 
         # 6. Block duplicate ballot submission (same session & re-login with formatted same mobile)
         dup_resp = self.aud1_client.post(
