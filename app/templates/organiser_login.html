@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Organiser Login — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+<div style="max-width:480px; margin:2rem auto;">
+  <div class="glass-card card-pad" style="padding:2.2rem; border-color:var(--border-violet);">
+    <div style="text-align:center; margin-bottom:1.6rem;">
+      <span class="status-pill status-gold">Organiser Command Access</span>
+      <h1 style="font-size:1.95rem; margin-top:0.9rem;" class="gradient-text-gold">Organiser Sign In</h1>
+      <p style="color:var(--text-secondary); font-size:0.92rem; margin-top:0.4rem;">
+        Protected portal for editing teams, managing voting lifecycle, and announcing the champion.
+      </p>
+    </div>
+
+    <form method="post" action="{{ url_for('main.organiser_login') }}" style="display:flex; flex-direction:column; gap:1.1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="field">
+        <label for="username">Organiser Username</label>
+        <input id="username" name="username" type="text" class="input" required autocomplete="username" autofocus />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" class="input" required autocomplete="current-password" />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:0.35rem;">
+        Unlock Command Center
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

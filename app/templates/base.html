@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}{{ event_settings.event_title or 'CLASS ARENA' }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="arena-bg"></div>
+  <div class="arena-grid"></div>
+
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="{{ url_for('main.index') }}" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+        </span>
+        <span>{{ event_settings.event_title or 'CLASS ARENA' }}</span>
+      </a>
+
+      <nav class="nav-links" id="primary-nav">
+        <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('main.team_directory') }}" class="nav-link {% if request.endpoint == 'main.team_directory' %}active{% endif %}">Teams</a>
+        <a href="{{ url_for('main.vote_page') if audience_account else url_for('main.audience_login') }}" class="nav-link {% if request.endpoint in ('main.audience_login', 'main.audience_verify_otp', 'main.vote_page') %}active{% endif %}">
+          {% if audience_account %}Vote{% else %}Audience Login{% endif %}
+        </a>
+        <a href="{{ url_for('main.live_presentation') }}" class="nav-link {% if request.endpoint == 'main.live_presentation' %}active{% endif %}">Live Stage</a>
+        <a href="{{ url_for('main.results_page') }}" class="nav-link {% if request.endpoint == 'main.results_page' %}active{% endif %}">Leaderboard</a>
+        <a href="{{ url_for('main.winner_page') }}" class="nav-link {% if request.endpoint == 'main.winner_page' %}active{% endif %}">Winner</a>
+        <a href="{{ url_for('main.organiser_dashboard') if is_organiser else url_for('main.organiser_login') }}" class="nav-link {% if request.endpoint in ('main.organiser_dashboard', 'main.organiser_login') %}active{% endif %}">Organiser</a>
+      </nav>
+
+      <div class="nav-right">
+        <span class="status-pill status-{{ event_settings.voting_status }}">
+          <span class="status-dot"></span>
+          {% if event_settings.voting_status == 'open' %}
+            Voting Live
+          {% elif event_settings.voting_status == 'closed' %}
+            Voting Closed
+          {% else %}
+            Standby
+          {% endif %}
+        </span>
+        <button class="mobile-menu-btn" type="button" id="mobile-menu-btn" aria-label="Toggle Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="{% block main_class %}page-shell container{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.75rem; align-items:center;">
+      <div>
+        <strong style="color: var(--text-secondary);">{{ event_settings.event_title }}</strong> — {{ event_settings.event_subtitle }}
+      </div>
+      <div style="display:flex; gap:1rem; align-items:center;">
+        {% if audience_account %}
+          <span>Voter: <span class="font-mono">{{ audience_account.mobile_masked }}</span></span>
+          <form method="post" action="{{ url_for('main.audience_logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-glass btn-sm">Sign Out</button>
+          </form>
+        {% endif %}
+        {% if is_organiser %}
+          <form method="post" action="{{ url_for('main.organiser_logout') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-glass btn-sm">Organiser Logout</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const menuBtn = document.getElementById("mobile-menu-btn");
+    const primaryNav = document.getElementById("primary-nav");
+    if (menuBtn && primaryNav) {
+      menuBtn.addEventListener("click", () => primaryNav.classList.toggle("open"));
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ event_settings.event_title }} — {{ event_settings.event_subtitle }}{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-eyebrow">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+    </svg>
+    <span>Official Live Presentation Championship</span>
+  </div>
+
+  <h1 class="hero-title gradient-text-gold">{{ event_settings.event_title }}</h1>
+  <p class="hero-subtitle">{{ event_settings.event_subtitle }}</p>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; margin-bottom:1.5rem;">
+    <span class="status-pill status-gold">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      {{ event_settings.event_date }}
+    </span>
+    <span class="status-pill">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+        <circle cx="12" cy="10" r="3"></circle>
+      </svg>
+      {{ event_settings.event_venue }}
+    </span>
+    <span class="status-pill status-{{ event_settings.voting_status }}">
+      <span class="status-dot"></span>
+      {% if event_settings.winner_announced %}
+        Champion Crowned
+      {% elif event_settings.results_published %}
+        Results Published
+      {% elif event_settings.voting_status == 'open' %}
+        Audience Voting Open
+      {% elif event_settings.voting_status == 'closed' %}
+        Voting Closed • Evaluating
+      {% else %}
+        Event Standby • Opening Soon
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="hero-meta-grid">
+    <div class="stat-tile">
+      <div class="stat-value gradient-text-gold">{{ total_teams }}</div>
+      <div class="stat-label">Participating Teams</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-value gradient-text-violet">{{ total_members }}</div>
+      <div class="stat-label">Individual Presenters</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-value">{{ total_criteria }}</div>
+      <div class="stat-label">Star Ratings / Ballot</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-value">{{ submitted_count }}</div>
+      <div class="stat-label">Verified Ballots Cast</div>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:0.9rem; align-items:center;">
+    {% if audience_account %}
+      <a href="{{ url_for('main.vote_page') }}" class="btn btn-primary btn-lg">
+        Enter Voting Arena
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </a>
+    {% else %}
+      <a href="{{ url_for('main.audience_login') }}" class="btn btn-primary btn-lg">
+        Enter Event
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </a>
+    {% endif %}
+    <a href="{{ url_for('main.team_directory') }}" class="btn btn-glass btn-lg">Meet the Teams</a>
+    <a href="{{ url_for('main.live_presentation') }}" class="btn btn-violet btn-lg">Live Stage Mode</a>
+  </div>
+</section>
+
+{% if current_team %}
+<section style="margin-top:2.2rem;">
+  <div class="glass-card card-pad" style="border-color: var(--border-violet); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
+    <div>
+      <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.12em; color:#c4b5fd; font-weight:700;">On Stage Spotlight</div>
+      <h2 style="font-size:1.45rem; margin-top:0.25rem;">{{ current_team.name }}</h2>
+      <p style="margin:0.25rem 0 0; color:var(--text-secondary);">Topic: {{ current_team.topic }}</p>
+    </div>
+    <a href="{{ url_for('main.live_presentation') }}" class="btn btn-glass">Open Projector View</a>
+  </div>
+</section>
+{% endif %}
+
+<section style="margin-top:3.2rem;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem; margin-bottom:1.5rem;">
+    <div>
+      <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--gold-soft); font-weight:700;">Championship Lineup</div>
+      <h2 style="font-size:2rem; margin-top:0.25rem;">Meet the Teams</h2>
+    </div>
+    <a href="{{ url_for('main.team_directory') }}" class="btn btn-glass btn-sm">Full Team Directory &rarr;</a>
+  </div>
+
+  <div class="grid-3">
+    {% for team in teams %}
+      <article class="glass-card interactive card-pad">
+        <div class="team-card-header">
+          <div>
+            <div style="font-size:0.75rem; color:var(--gold-soft); text-transform:uppercase; letter-spacing:0.1em; font-weight:700;">
+              Team #{{ team.team_number }}
+            </div>
+            <h3 style="font-size:1.25rem; margin-top:0.2rem;">{{ team.name }}</h3>
+          </div>
+          <span class="order-badge">Order #{{ team.presentation_order }}</span>
+        </div>
+
+        <p style="font-size:0.92rem; color:#e2e8f0; margin:0 0 0.35rem; font-weight:500;">{{ team.topic }}</p>
+        {% if team.tagline %}
+          <p style="font-size:0.82rem; color:var(--text-secondary); margin:0 0 0.85rem;">{{ team.tagline }}</p>
+        {% endif %}
+
+        <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.8rem;">
+          {% for m in team.members %}
+            <span style="font-size:0.78rem; padding:0.25rem 0.6rem; border-radius:999px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); color:var(--text-secondary);">
+              {{ m.name }}
+            </span>
+          {% endfor %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

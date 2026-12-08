@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Audience Login — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+<div style="max-width:520px; margin:1.5rem auto;">
+  <div class="glass-card card-pad" style="padding:2.2rem;">
+    <div style="text-align:center; margin-bottom:1.6rem;">
+      {% if sms_active %}
+        <span class="status-pill status-open">
+          <span class="status-dot"></span>
+          SMS OTP Verification Active
+        </span>
+      {% else %}
+        <span class="status-pill status-closed">
+          <span class="status-dot"></span>
+          Demo Login Mode Active
+        </span>
+      {% endif %}
+
+      <h1 style="font-size:2rem; margin-top:1rem;" class="gradient-text-gold">Audience Check-In</h1>
+      <p style="color:var(--text-secondary); font-size:0.94rem; margin:0.5rem 0 0;">
+        Enter your mobile number to access your personal 36-member championship ballot.
+      </p>
+    </div>
+
+    {% if not sms_active %}
+      <div class="flash flash-warning" style="margin-bottom:1.35rem; font-size:0.84rem;">
+        <div>
+          <strong>Demo Login Mode:</strong> No live SMS OTP provider is configured on this server. Your mobile number is validated, cryptographically hashed to prevent duplicate ballots, and never displayed publicly.
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('main.audience_login') }}" style="display:flex; flex-direction:column; gap:1.1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="field">
+        <label for="mobile">Mobile Number</label>
+        <input
+          id="mobile"
+          name="mobile"
+          type="tel"
+          class="input font-mono"
+          placeholder="e.g. 9876543210"
+          inputmode="numeric"
+          minlength="10"
+          maxlength="18"
+          required
+          autocomplete="tel"
+        />
+        <span style="font-size:0.78rem; color:var(--text-muted);">
+          10–15 digits. One unique ballot per mobile number.
+        </span>
+      </div>
+
+      <div class="field">
+        <label for="display_label">Display Name / Seat Label (Optional)</label>
+        <input
+          id="display_label"
+          name="display_label"
+          type="text"
+          class="input"
+          placeholder="e.g. Alex • Row 3"
+          maxlength="40"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:0.35rem;">
+        {% if sms_active %}
+          Send Verification OTP
+        {% else %}
+          Continue to Voting (Demo Mode)
+        {% endif %}
+      </button>
+    </form>
+
+    <div style="margin-top:1.4rem; padding-top:1.1rem; border-top:1px solid var(--border-subtle); font-size:0.8rem; color:var(--text-muted); text-align:center;">
+      Privacy Guarantee: Raw mobile numbers are never stored in plain text or exposed to other users or exports.
+    </div>
+  </div>
+</div>
+{% endblock %}

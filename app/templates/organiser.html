@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}Organiser Dashboard — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem; margin-bottom:2rem;">
+  <div>
+    <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--gold-soft); font-weight:700;">
+      Organiser Command Center • {{ session.get('organiser_name', 'Organiser') }}
+    </div>
+    <h1 style="font-size:clamp(1.9rem, 4vw, 2.75rem); margin-top:0.2rem;" class="gradient-text-gold">
+      Event Control &amp; Setup
+    </h1>
+    <p style="color:var(--text-secondary); margin:0.35rem 0 0;">
+      Manage team rosters, presentation sequence, live stage spotlight, voting lifecycle, and championship reveal.
+    </p>
+  </div>
+  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+    <a href="{{ url_for('main.live_presentation') }}" class="btn btn-violet btn-sm">Open Live Stage</a>
+    <a href="{{ url_for('main.winner_page') }}" class="btn btn-primary btn-sm">Winner Stage</a>
+    {% if settings.voting_status == 'closed' %}
+      <a href="{{ url_for('main.organiser_export_csv') }}" class="btn btn-glass btn-sm">Export Results CSV</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Stats Overview -->
+<div class="hero-meta-grid" style="margin-top:0; margin-bottom:2rem;">
+  <div class="stat-tile">
+    <div class="stat-value gradient-text-gold">{{ audience_list|length }}</div>
+    <div class="stat-label">Audience Registered</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value" style="color:#6ee7b7;">{{ submitted_ballots }}</div>
+    <div class="stat-label">Submitted Ballots</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value" style="color:#c4b5fd;">{{ draft_ballots }}</div>
+    <div class="stat-label">Drafts In Progress</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value" style="font-size:1.3rem;">
+      {% if settings.winner_announced %}
+        Winner Revealed
+      {% elif settings.results_published %}
+        Published
+      {% elif settings.voting_status == 'open' %}
+        Voting Live
+      {% elif settings.voting_status == 'closed' %}
+        Voting Closed
+      {% else %}
+        Not Started
+      {% endif %}
+    </div>
+    <div class="stat-label">Current Event State</div>
+  </div>
+</div>
+
+<!-- Voting Lifecycle & Live Stage Control -->
+<div class="grid-2" style="margin-bottom:2rem;">
+  <section class="glass-card card-pad" style="border-color:var(--border-gold);">
+    <h2 style="font-size:1.35rem; margin-bottom:0.4rem;">Voting &amp; Publication Controls</h2>
+    <p style="color:var(--text-secondary); font-size:0.88rem; margin:0 0 1.15rem;">
+      Control audience voting access and official leaderboard visibility. Live scores remain hidden while voting is open.
+    </p>
+
+    <div style="display:flex; flex-wrap:wrap; gap:0.65rem;">
+      {% if settings.voting_status == 'not_started' %}
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="start_voting" />
+          <button type="submit" class="btn btn-primary">Start Voting</button>
+        </form>
+      {% elif settings.voting_status == 'open' %}
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="stop_voting" />
+          <button type="submit" class="btn btn-danger">Stop Voting</button>
+        </form>
+      {% elif settings.voting_status == 'closed' %}
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reopen_voting" />
+          <button type="submit" class="btn btn-glass">Reopen Voting</button>
+        </form>
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="reopen_and_unlock" />
+          <button type="submit" class="btn btn-glass">Reopen &amp; Unlock Ballots</button>
+        </form>
+      {% endif %}
+
+      {% if settings.voting_status == 'closed' and not settings.results_published %}
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="publish_results" />
+          <button type="submit" class="btn btn-primary" {% if submitted_ballots == 0 %}disabled{% endif %}>Publish Results</button>
+        </form>
+      {% elif settings.results_published %}
+        <form method="post" action="{{ url_for('main.organiser_lifecycle') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="unpublish_results" />
+          <button type="submit" class="btn btn-glass">Unpublish Results</button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if settings.voting_status == 'closed' and submitted_ballots > 0 %}
+      <div style="margin-top:1.25rem; padding-top:1.1rem; border-top:1px solid var(--border-subtle); display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; justify-content:space-between;">
+        <span style="font-size:0.86rem; color:var(--text-secondary);">Ready for the grand finale projector reveal?</span>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+          <a href="{{ url_for('main.organiser_export_csv') }}" class="btn btn-glass btn-sm">Export CSV</a>
+          <a href="{{ url_for('main.winner_page') }}" class="btn btn-primary btn-sm">Go to Reveal Winner Stage</a>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Live Stage Team Selector -->
+  <section class="glass-card card-pad" style="border-color:var(--border-violet);">
+    <h2 style="font-size:1.35rem; margin-bottom:0.4rem;">Live Presentation Spotlight</h2>
+    <p style="color:var(--text-secondary); font-size:0.88rem; margin:0 0 1.15rem;">
+      Select the team currently presenting on stage. The <a href="{{ url_for('main.live_presentation') }}" style="color:var(--gold-soft); text-decoration:underline;">Projector Screen</a> updates automatically.
+    </p>
+
+    <form method="post" action="{{ url_for('main.organiser_set_live_team') }}" style="display:flex; flex-direction:column; gap:0.9rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="field">
+        <label for="current_team_id">Currently Presenting Team</label>
+        <select id="current_team_id" name="current_team_id" class="select">
+          {% for t in teams_by_order %}
+            <option value="{{ t.id }}" {% if t.id == settings.current_team_id %}selected{% endif %}>
+              Order #{{ t.presentation_order }} — {{ t.name }} ({{ t.topic }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-violet">Update Live Stage</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<!-- Event Metadata Editor -->
+<section class="glass-card card-pad" style="margin-bottom:2rem;">
+  <h2 style="font-size:1.35rem; margin-bottom:1rem;">Event Title, Date &amp; Venue</h2>
+  <form method="post" action="{{ url_for('main.organiser_update_event') }}" class="grid-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="field">
+      <label for="event_title">Event Title</label>
+      <input id="event_title" name="event_title" class="input" value="{{ settings.event_title }}" required />
+    </div>
+    <div class="field">
+      <label for="event_subtitle">Event Subtitle</label>
+      <input id="event_subtitle" name="event_subtitle" class="input" value="{{ settings.event_subtitle }}" required />
+    </div>
+    <div class="field">
+      <label for="event_date">Event Date &amp; Time</label>
+      <input id="event_date" name="event_date" class="input" value="{{ settings.event_date }}" required />
+    </div>
+    <div class="field">
+      <label for="event_venue">Event Venue</label>
+      <input id="event_venue" name="event_venue" class="input" value="{{ settings.event_venue }}" required />
+    </div>
+    <div style="grid-column:1 / -1;">
+      <button type="submit" class="btn btn-primary">Save Event Details</button>
+    </div>
+  </form>
+</section>
+
+<!-- 6 Teams & 36 Members Editor -->
+<section class="glass-card card-pad" id="teams-editor" style="margin-bottom:2rem;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.25rem;">
+    <div>
+      <h2 style="font-size:1.45rem;">Edit All {{ total_teams }} Teams &amp; {{ total_members }} Members</h2>
+      <p style="color:var(--text-secondary); font-size:0.88rem; margin:0.25rem 0 0;">
+        Replace placeholder names, presentation topics, and assign unique presentation orders (1 to 6).
+      </p>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('main.organiser_update_teams') }}" id="teams-editor-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="grid-2">
+      {% for team in teams %}
+        <div class="glass-card card-pad" style="background:rgba(255,255,255,0.025);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-bottom:1rem;">
+            <span class="status-pill status-gold">Team Slot #{{ team.team_number }}</span>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+              <label for="team_order_{{ team.id }}" style="font-size:0.78rem; color:var(--text-secondary); font-weight:600;">Order:</label>
+              <select id="team_order_{{ team.id }}" name="team_order_{{ team.id }}" class="select team-order-select" style="width:auto; padding:0.4rem 0.7rem;">
+                {% for ord in range(1, 7) %}
+                  <option value="{{ ord }}" {% if team.presentation_order == ord %}selected{% endif %}>#{{ ord }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1rem;">
+            <div class="field">
+              <label for="team_name_{{ team.id }}">Team Name</label>
+              <input id="team_name_{{ team.id }}" name="team_name_{{ team.id }}" class="input" value="{{ team.name }}" required />
+            </div>
+            <div class="field">
+              <label for="team_topic_{{ team.id }}">Presentation Topic</label>
+              <input id="team_topic_{{ team.id }}" name="team_topic_{{ team.id }}" class="input" value="{{ team.topic }}" required />
+            </div>
+            <div class="field">
+              <label for="team_tagline_{{ team.id }}">Tagline (Optional)</label>
+              <input id="team_tagline_{{ team.id }}" name="team_tagline_{{ team.id }}" class="input" value="{{ team.tagline }}" />
+            </div>
+          </div>
+
+          <div style="font-size:0.76rem; text-transform:uppercase; letter-spacing:0.08em; color:#c4b5fd; font-weight:700; margin-bottom:0.6rem;">
+            {{ team.members|length }} Team Members
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.55rem;">
+            {% for m in team.members %}
+              <div style="display:grid; grid-template-columns:28px 1.2fr 0.9fr; gap:0.5rem; align-items:center;">
+                <span class="member-num">{{ m.member_slot }}</span>
+                <input name="member_name_{{ m.id }}" class="input" style="padding:0.5rem 0.7rem; font-size:0.88rem;" value="{{ m.name }}" placeholder="Member {{ m.member_slot }} Name" required />
+                <input name="member_role_{{ m.id }}" class="input" style="padding:0.5rem 0.7rem; font-size:0.84rem;" value="{{ m.role }}" placeholder="Role" />
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:1.4rem; display:flex; justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary btn-lg">Save All {{ total_teams }} Teams &amp; {{ total_members }} Members</button>
+    </div>
+  </form>
+</section>
+
+<!-- Closed-Voting Score Preview for Organiser -->
+{% if results_preview %}
+<section class="glass-card card-pad" style="margin-bottom:2rem; border-color:var(--border-gold);">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem;">
+    <div>
+      <h2 style="font-size:1.35rem;">Calculated Standings Preview (Voting Closed)</h2>
+      <p style="color:var(--text-secondary); font-size:0.86rem; margin:0.2rem 0 0;">
+        Based on {{ results_preview.valid_ballots }} valid submitted ballot(s).
+      </p>
+    </div>
+    <a href="{{ url_for('main.organiser_export_csv') }}" class="btn btn-glass btn-sm">Download CSV</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Team</th>
+          <th>Topic</th>
+          <th>Team Average</th>
+          <th>Percentage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in results_preview.teams %}
+          <tr>
+            <td class="font-mono" style="font-weight:700; color:var(--gold-soft);">{{ t.rank_label }}</td>
+            <td><strong>{{ t.name }}</strong></td>
+            <td style="color:var(--text-secondary);">{{ t.topic }}</td>
+            <td class="font-mono">{{ '%.2f'|format(t.team_average) }} / 5.00</td>
+            <td class="font-mono">{{ '%.2f'|format(t.team_percentage) }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Audience Registrations & Ballots -->
+<section class="glass-card card-pad" style="margin-bottom:2rem;">
+  <h2 style="font-size:1.35rem; margin-bottom:0.35rem;">Audience Registrations &amp; Ballots</h2>
+  <p style="color:var(--text-secondary); font-size:0.86rem; margin:0 0 1rem;">
+    Mobile numbers are masked for voter privacy. Each audience account is limited to one ballot.
+  </p>
+
+  {% if audience_list %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Voter</th>
+            <th>Masked Mobile</th>
+            <th>Auth Mode</th>
+            <th>Progress</th>
+            <th>Ballot Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in audience_list %}
+            <tr>
+              <td><strong>{{ a.display_label }}</strong></td>
+              <td class="font-mono">{{ a.mobile_masked }}</td>
+              <td><span class="status-pill" style="font-size:0.7rem;">{{ a.auth_mode }}</span></td>
+              <td class="font-mono">{{ a.rated_members_count or 0 }}/{{ total_members }}</td>
+              <td>
+                {% if a.ballot_status == 'submitted' %}
+                  <span class="status-pill status-open" style="font-size:0.7rem;">Submitted</span>
+                {% else %}
+                  <span class="status-pill status-not_started" style="font-size:0.7rem;">Draft</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if a.ballot_status == 'submitted' and settings.voting_status == 'open' %}
+                  <form method="post" action="{{ url_for('main.organiser_unlock_ballot', ballot_id=a.ballot_id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-glass btn-sm">Unlock</button>
+                  </form>
+                {% else %}
+                  <span style="color:var(--text-muted); font-size:0.8rem;">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p style="color:var(--text-muted); margin:0;">No audience members have checked in yet.</p>
+  {% endif %}
+</section>
+
+<!-- Security & Event Reset -->
+<div class="grid-2">
+  <section class="glass-card card-pad">
+    <h2 style="font-size:1.25rem; margin-bottom:0.9rem;">Change Organiser Password</h2>
+    <form method="post" action="{{ url_for('main.organiser_change_password') }}" style="display:flex; flex-direction:column; gap:0.85rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="field">
+        <label for="current_password">Current Password</label>
+        <input id="current_password" name="current_password" type="password" class="input" required />
+      </div>
+      <div class="field">
+        <label for="new_password">New Password (min 8 chars)</label>
+        <input id="new_password" name="new_password" type="password" class="input" minlength="8" required />
+      </div>
+      <div>
+        <button type="submit" class="btn btn-glass">Update Password</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="glass-card card-pad" style="border-color:rgba(239,68,68,0.35);">
+    <h2 style="font-size:1.25rem; color:#fca5a5; margin-bottom:0.4rem;">Erase Data &amp; Start Revoting</h2>
+    <p style="color:var(--text-secondary); font-size:0.86rem; margin:0 0 1rem;">
+      Erases all submitted ratings, ballots, audience check-ins, and published results while preserving your teams and members. Each mobile number can still vote only once per round.
+    </p>
+    <form method="post" action="{{ url_for('main.organiser_reset_event') }}" style="display:flex; flex-direction:column; gap:0.85rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label style="display:flex; align-items:center; gap:0.55rem; font-size:0.88rem; color:var(--text-secondary); cursor:pointer;">
+        <input type="checkbox" name="clear_audience" value="1" checked />
+        Clear registered audience accounts (required for fresh revoting)
+      </label>
+      <div class="field">
+        <label for="confirm_text">Type RESET to confirm</label>
+        <input id="confirm_text" name="confirm_text" class="input font-mono" placeholder="RESET" required />
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:0.65rem;">
+        <button type="submit" name="reset_mode" value="revote" class="btn btn-primary">Erase All Data &amp; Start Revoting</button>
+        <button type="submit" name="reset_mode" value="standby" class="btn btn-danger">Erase Data &amp; Set Standby</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("teams-editor-form")?.addEventListener("submit", (e) => {
+    const selects = Array.from(document.querySelectorAll(".team-order-select"));
+    const vals = selects.map((s) => s.value);
+    if (new Set(vals).size !== vals.length) {
+      e.preventDefault();
+      alert("Each team must have a unique presentation order from #1 to #6.");
+    }
+  });
+</script>
+{% endblock %}

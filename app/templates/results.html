@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard &amp; Results — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+{% if not is_published %}
+  <div style="max-width:680px; margin:3rem auto; text-align:center;">
+    <div class="glass-card card-pad" style="padding:3rem 2rem; border-color:var(--border-violet);">
+      <span class="status-pill status-{{ settings.voting_status }}">
+        <span class="status-dot"></span>
+        {% if settings.voting_status == 'open' %}
+          Voting In Progress
+        {% elif settings.voting_status == 'closed' %}
+          Results Being Finalized
+        {% else %}
+          Event Standby
+        {% endif %}
+      </span>
+      <h1 style="font-size:2.2rem; margin-top:1.1rem;" class="gradient-text-gold">
+        Leaderboard Locked
+      </h1>
+      <p style="color:var(--text-secondary); max-width:500px; margin:0.75rem auto 1.6rem;">
+        Live scores remain strictly hidden during voting to ensure an unbiased championship. Final rankings and member breakdowns will appear here once the organiser closes voting and publishes official results.
+      </p>
+      <div style="display:flex; justify-content:center; gap:0.75rem; flex-wrap:wrap;">
+        <a href="{{ url_for('main.vote_page') if audience_account else url_for('main.audience_login') }}" class="btn btn-primary">
+          Go to Voting
+        </a>
+        <a href="{{ url_for('main.live_presentation') }}" class="btn btn-glass">Live Stage</a>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem; margin-bottom:2rem;">
+    <div>
+      <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--gold-soft); font-weight:700;">
+        Official Published Standings
+      </div>
+      <h1 style="font-size:clamp(2rem, 4vw, 3rem); margin-top:0.2rem;" class="gradient-text-gold">
+        Championship Leaderboard
+      </h1>
+      <p style="color:var(--text-secondary); margin:0.35rem 0 0;">
+        Computed automatically from <strong style="color:#fff;">{{ results.valid_ballots }}</strong> valid submitted audience ballot(s).
+      </p>
+    </div>
+    <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+      <span class="status-pill status-gold">Valid Ballots: {{ results.valid_ballots }}</span>
+      <a href="{{ url_for('main.winner_page') }}" class="btn btn-primary">Winner Stage</a>
+    </div>
+  </div>
+
+  <!-- Overall Team Standings Summary -->
+  <section class="glass-card card-pad" style="margin-bottom:1.75rem; border-color:var(--border-gold);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+      <div>
+        <h2 style="font-size:1.35rem;">Overall Team Result (Based on All Members' Performance)</h2>
+        <p style="color:var(--text-secondary); font-size:0.86rem; margin:0.2rem 0 0;">
+          Each team's score is the average of all its members' 5-criteria scores across {{ results.valid_ballots }} valid ballot(s).
+        </p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Team</th>
+            <th>Members</th>
+            <th>Confidence</th>
+            <th>Communication</th>
+            <th>Content</th>
+            <th>Presentation</th>
+            <th>Overall</th>
+            <th>Team Score (/5)</th>
+            <th>Percentage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for team in results.teams %}
+            <tr>
+              <td class="font-mono" style="font-weight:700; color:var(--gold-soft);">{{ team.rank_label }}</td>
+              <td><strong>{{ team.name }}</strong></td>
+              <td class="font-mono">{{ team.members|length }}</td>
+              <td class="font-mono">{{ '%.2f'|format(team.criteria_averages['confidence']) }}</td>
+              <td class="font-mono">{{ '%.2f'|format(team.criteria_averages['communication']) }}</td>
+              <td class="font-mono">{{ '%.2f'|format(team.criteria_averages['content_knowledge']) }}</td>
+              <td class="font-mono">{{ '%.2f'|format(team.criteria_averages['presentation_skills']) }}</td>
+              <td class="font-mono">{{ '%.2f'|format(team.criteria_averages['overall_performance']) }}</td>
+              <td class="font-mono" style="font-weight:700; color:var(--gold-soft);">{{ '%.2f'|format(team.team_average) }} / 5.00</td>
+              <td class="font-mono" style="font-weight:700; color:#c4b5fd;">{{ '%.2f'|format(team.team_percentage) }}%</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div style="display:flex; flex-direction:column; gap:1.35rem;">
+    {% for team in results.teams %}
+      <section class="glass-card card-pad" style="border-color: {{ 'var(--gold-rich)' if team.rank == 1 else 'var(--border-subtle)' }};">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.1rem;">
+          <div style="display:flex; align-items:center; gap:1rem;">
+            <div style="width:54px; height:54px; border-radius:16px; display:grid; place-items:center; font-family:'Outfit',sans-serif; font-size:1.35rem; font-weight:800; background:{{ 'linear-gradient(135deg, #d4af37, #facc15)' if team.rank == 1 else 'rgba(124,58,237,0.22)' }}; color:{{ '#07070b' if team.rank == 1 else '#e9d5ff' }};">
+              #{{ team.rank }}
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <h2 style="font-size:1.5rem;">{{ team.name }}</h2>
+                {% if team.is_tied %}
+                  <span class="status-pill status-gold" style="font-size:0.7rem;">Shared Rank (Tie)</span>
+                {% endif %}
+                {% if team.rank == 1 %}
+                  <span class="status-pill status-open" style="font-size:0.7rem;">Leading Score</span>
+                {% endif %}
+              </div>
+              <div style="color:var(--text-secondary); font-size:0.9rem; margin-top:0.2rem;">
+                Team #{{ team.team_number }} • Order #{{ team.presentation_order }} • {{ team.topic }}
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:1.5rem; align-items:center;">
+            <div style="text-align:right;">
+              <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted);">Team Average</div>
+              <div class="font-mono gradient-text-gold" style="font-size:1.75rem; font-weight:700;">
+                {{ '%.2f'|format(team.team_average) }}<span style="font-size:0.95rem; color:var(--text-secondary);"> / 5.00</span>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted);">Team Percentage</div>
+              <div class="font-mono" style="font-size:1.75rem; font-weight:700; color:#c4b5fd;">
+                {{ '%.2f'|format(team.team_percentage) }}%
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team Criterion Averages -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:0.65rem; margin-bottom:1.1rem;">
+          {% for crit in results.criteria %}
+            <div style="padding:0.65rem 0.85rem; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.06);">
+              <div style="font-size:0.74rem; color:var(--text-secondary);">{{ crit.label }}</div>
+              <div class="font-mono" style="font-size:1.05rem; font-weight:700; color:var(--gold-soft); margin-top:0.15rem;">
+                {{ '%.2f'|format(team.criteria_averages[crit.key]) }} / 5
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- 6 Member Scores & Criterion Averages -->
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Presenter</th>
+                {% for crit in results.criteria %}
+                  <th>{{ crit.label }}</th>
+                {% endfor %}
+                <th>Member Avg</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in team.members %}
+                <tr>
+                  <td>
+                    <strong style="color:#fff;">{{ m.name }}</strong>
+                    <div style="font-size:0.76rem; color:var(--text-muted);">Slot {{ m.member_slot }}{% if m.role %} • {{ m.role }}{% endif %}</div>
+                  </td>
+                  {% for crit in results.criteria %}
+                    <td class="font-mono">{{ '%.2f'|format(m.criteria_averages[crit.key]) }}</td>
+                  {% endfor %}
+                  <td class="font-mono" style="font-weight:700; color:var(--gold-soft);">
+                    {{ '%.2f'|format(m.member_average) }} / 5
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

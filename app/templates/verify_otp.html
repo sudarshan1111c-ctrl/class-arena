@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Verify OTP — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+<div style="max-width:480px; margin:2rem auto;">
+  <div class="glass-card card-pad" style="padding:2.2rem;">
+    <div style="text-align:center; margin-bottom:1.5rem;">
+      <span class="status-pill status-open">
+        <span class="status-dot"></span>
+        OTP Sent to {{ masked_mobile }}
+      </span>
+      <h1 style="font-size:1.9rem; margin-top:1rem;" class="gradient-text-gold">Verify Your Number</h1>
+      <p style="color:var(--text-secondary); font-size:0.92rem; margin-top:0.4rem;">
+        Enter the 6-digit verification code sent via SMS.
+      </p>
+    </div>
+
+    <form method="post" action="{{ url_for('main.audience_verify_otp') }}" style="display:flex; flex-direction:column; gap:1.1rem;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="field">
+        <label for="otp_code">6-Digit OTP Code</label>
+        <input
+          id="otp_code"
+          name="otp_code"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          class="input font-mono"
+          style="text-align:center; font-size:1.5rem; letter-spacing:0.35em;"
+          placeholder="••••••"
+          required
+          autofocus
+        />
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Verify &amp; Enter Arena</button>
+    </form>
+
+    <div style="text-align:center; margin-top:1.2rem;">
+      <a href="{{ url_for('main.audience_login') }}" class="btn btn-glass btn-sm">Use a Different Number</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

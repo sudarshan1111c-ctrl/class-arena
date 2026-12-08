@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Live Stage — {{ event_settings.event_title }}{% endblock %}
+{% block body_class %}projector-ready{% endblock %}
+
+{% block content %}
+<div class="live-stage" id="live-stage">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.5rem;">
+    <div>
+      <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.16em; color:var(--gold-soft); font-weight:700;">
+        Live Presentation Mode • Projector Display
+      </div>
+      <div style="color:var(--text-secondary); font-size:0.95rem; margin-top:0.2rem;">
+        {{ live.event_title }} — {{ live.event_venue }}
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <span class="status-pill status-{{ live.voting_status }}" id="live-voting-pill">
+        <span class="status-dot"></span>
+        <span id="live-voting-text">
+          {% if live.voting_status == 'open' %}Voting Live{% elif live.voting_status == 'closed' %}Voting Closed{% else %}Standby{% endif %}
+        </span>
+      </span>
+      <span class="status-pill status-gold" id="live-progress-pill">
+        Team <span id="live-pos">{{ live.current_position }}</span> of {{ live.total_teams }}
+      </span>
+      <button type="button" class="btn btn-glass btn-sm" id="toggle-fullscreen-btn">
+        Fullscreen Projector
+      </button>
+    </div>
+  </div>
+
+  {% set team = live.current_team %}
+  <div class="glass-card" style="padding:2.6rem 2.2rem; border-color:var(--border-gold); background:radial-gradient(circle at 85% 15%, rgba(212,175,55,0.16), transparent 45%), radial-gradient(circle at 15% 85%, rgba(124,58,237,0.22), transparent 50%), rgba(12,12,22,0.85);">
+    {% if team %}
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:1rem;">
+        <div>
+          <span class="order-badge" id="live-order-badge">
+            Now Presenting • Order #{{ team.presentation_order }} • Team #{{ team.team_number }}
+          </span>
+          <h1 id="live-team-name" class="gradient-text-gold" style="font-size:clamp(2.3rem, 5.5vw, 4.1rem); line-height:1.06; margin-top:0.9rem;">
+            {{ team.name }}
+          </h1>
+          <p id="live-team-topic" style="font-size:clamp(1.15rem, 2.4vw, 1.65rem); color:#f1f5f9; font-weight:500; margin:0.85rem 0 0.35rem;">
+            {{ team.topic }}
+          </p>
+          <p id="live-team-tagline" style="color:var(--text-secondary); font-size:1rem; margin:0;">
+            {{ team.tagline }}
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top:2.2rem;">
+        <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.14em; color:#c4b5fd; font-weight:700; margin-bottom:0.9rem;">
+          Presenting Members ({{ team.members|length }})
+        </div>
+        <div class="grid-3" id="live-members-grid">
+          {% for member in team.members %}
+            <div class="glass-card card-pad" style="padding:1.1rem 1.2rem; background:rgba(255,255,255,0.04);">
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span class="member-num" style="width:30px; height:30px; font-size:0.85rem;">{{ member.member_slot }}</span>
+                <div>
+                  <div style="font-size:1.1rem; font-weight:700; color:#ffffff;">{{ member.name }}</div>
+                  <div style="font-size:0.82rem; color:var(--text-secondary);">{{ member.role or 'Presenter' }}</div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- 6-Team Presentation Order Timeline -->
+  <div style="margin-top:1.75rem;">
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.75rem;" id="live-timeline">
+      {% for t in teams %}
+        <div
+          class="glass-card"
+          data-timeline-team="{{ t.id }}"
+          style="padding:0.85rem 1rem; border-color:{{ 'var(--gold-rich)' if team and t.id == team.id else 'var(--border-subtle)' }}; background:{{ 'rgba(212,175,55,0.12)' if team and t.id == team.id else 'rgba(16,16,28,0.55)' }};"
+        >
+          <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:{{ 'var(--gold-soft)' if team and t.id == team.id else 'var(--text-muted)' }}; font-weight:700;">
+            Slot {{ t.presentation_order }} of 6
+          </div>
+          <div style="font-weight:700; font-size:0.94rem; margin-top:0.2rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            {{ t.name }}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fsBtn = document.getElementById("toggle-fullscreen-btn");
+  fsBtn?.addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+      document.body.classList.add("projector-mode");
+      fsBtn.textContent = "Exit Fullscreen";
+    } else {
+      document.exitFullscreen?.();
+      document.body.classList.remove("projector-mode");
+      fsBtn.textContent = "Fullscreen Projector";
+    }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) {
+      document.body.classList.remove("projector-mode");
+      if (fsBtn) fsBtn.textContent = "Fullscreen Projector";
+    }
+  });
+
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  async function refreshLiveStatus() {
+    try {
+      const res = await fetch("{{ url_for('main.api_live_status') }}");
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const pill = document.getElementById("live-voting-pill");
+      const vText = document.getElementById("live-voting-text");
+      if (pill && vText) {
+        pill.className = `status-pill status-${data.voting_status}`;
+        vText.textContent = data.voting_status === "open"
+          ? "Voting Live"
+          : data.voting_status === "closed"
+            ? "Voting Closed"
+            : "Standby";
+      }
+
+      const posEl = document.getElementById("live-pos");
+      if (posEl) posEl.textContent = data.current_position;
+
+      const t = data.current_team;
+      if (t) {
+        document.getElementById("live-order-badge").textContent =
+          `Now Presenting • Order #${t.presentation_order} • Team #${t.team_number}`;
+        document.getElementById("live-team-name").textContent = t.name;
+        document.getElementById("live-team-topic").textContent = t.topic;
+        document.getElementById("live-team-tagline").textContent = t.tagline || "";
+
+        const grid = document.getElementById("live-members-grid");
+        if (grid) {
+          grid.innerHTML = t.members.map((m) => `
+            <div class="glass-card card-pad" style="padding:1.1rem 1.2rem; background:rgba(255,255,255,0.04);">
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span class="member-num" style="width:30px; height:30px; font-size:0.85rem;">${m.member_slot}</span>
+                <div>
+                  <div style="font-size:1.1rem; font-weight:700; color:#ffffff;">${escapeHtml(m.name)}</div>
+                  <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(m.role || "Presenter")}</div>
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        document.querySelectorAll("[data-timeline-team]").forEach((el) => {
+          const active = Number(el.dataset.timelineTeam) === Number(t.id);
+          el.style.borderColor = active ? "var(--gold-rich)" : "var(--border-subtle)";
+          el.style.background = active ? "rgba(212,175,55,0.12)" : "rgba(16,16,28,0.55)";
+        });
+      }
+    } catch (e) {
+      // Quietly retry on next interval
+    }
+  }
+
+  setInterval(refreshLiveStatus, 3000);
+</script>
+{% endblock %}

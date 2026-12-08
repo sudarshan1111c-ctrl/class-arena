@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Audience Voting — {{ event_settings.event_title }}{% endblock %}
+
+{% block content %}
+<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:1rem; margin-bottom:1.25rem;">
+  <div>
+    <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.14em; color:var(--gold-soft); font-weight:700;">
+      Official Audience Ballot • {{ audience_account.display_label }} ({{ audience_account.mobile_masked }})
+    </div>
+    <h1 style="font-size:clamp(1.8rem, 3.8vw, 2.6rem); margin-top:0.2rem;" class="gradient-text-gold">
+      Rate All {{ progress.total_members }} Presenters
+    </h1>
+    <p style="color:var(--text-secondary); margin:0.35rem 0 0;">
+      Rate each presenter across all 5 criteria (1 to 5 stars). Total ballot: {{ progress.total_members }} members × 5 criteria = {{ progress.total_criteria }} ratings.
+    </p>
+  </div>
+</div>
+
+{% if ballot.status == 'submitted' %}
+  <div class="glass-card card-pad" style="border-color: rgba(16,185,129,0.5); margin-bottom:1.75rem; background:rgba(16,185,129,0.08);">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
+      <div>
+        <span class="status-pill status-open">Ballot Submitted &amp; Locked</span>
+        <h2 style="font-size:1.35rem; margin-top:0.65rem;">Thank you! Your {{ progress.total_criteria }} ratings have been recorded.</h2>
+        <p style="color:var(--text-secondary); margin:0.25rem 0 0; font-size:0.9rem;">
+          Submitted at <span class="font-mono">{{ ballot.submitted_at }}</span>. Duplicate submissions are blocked. Your ballot remains locked unless the organiser reopens and unlocks ballots.
+        </p>
+      </div>
+      <a href="{{ url_for('main.results_page') }}" class="btn btn-primary">View Leaderboard Status</a>
+    </div>
+  </div>
+{% elif settings.voting_status != 'open' %}
+  <div class="glass-card card-pad" style="border-color: var(--border-gold); margin-bottom:1.75rem;">
+    <span class="status-pill status-{{ settings.voting_status }}">
+      <span class="status-dot"></span>
+      {% if settings.voting_status == 'not_started' %}Voting Has Not Started Yet{% else %}Voting Is Closed{% endif %}
+    </span>
+    <h2 style="font-size:1.3rem; margin-top:0.65rem;">
+      {% if settings.voting_status == 'not_started' %}
+        Voting opens soon — please wait for the organiser to start voting (Organiser: click <strong>Start Voting</strong> in <a href="{{ url_for('main.organiser_dashboard') }}" style="color:var(--gold-soft); text-decoration:underline;">Organiser Dashboard</a>).
+      {% else %}
+        Voting has been closed by the organiser. Ballots can no longer be edited or submitted.
+      {% endif %}
+    </h2>
+  </div>
+{% endif %}
+
+<div class="voting-sticky-bar" id="voting-bar">
+  <div style="flex:1 1 260px; min-width:220px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem;">
+      <strong style="font-size:0.95rem;">
+        Progress: <span id="rated-members-count" class="gradient-text-gold">{{ progress.rated_members }}</span> / {{ progress.total_members }} members rated
+      </strong>
+      <span class="font-mono" style="font-size:0.8rem; color:var(--text-secondary);">
+        <span id="rated-criteria-count">{{ progress.rated_criteria }}</span>/{{ progress.total_criteria }} stars
+      </span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width: {{ (progress.rated_members / progress.total_members * 100) if progress.total_members else 0 }}%;"></div>
+    </div>
+    <div id="save-status-text" style="font-size:0.76rem; color:var(--text-muted); margin-top:0.3rem;">
+      {% if is_editable %}Changes can be saved as a draft anytime.{% else %}Read-only ballot view.{% endif %}
+    </div>
+  </div>
+
+  {% if is_editable %}
+    <div style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center;">
+      <button type="button" class="btn btn-glass btn-sm" id="save-draft-btn">Save Draft</button>
+      <button type="button" class="btn btn-violet btn-sm" id="review-ballot-btn">Review Ballot</button>
+      <button type="button" class="btn btn-primary btn-sm" id="submit-ballot-btn">Submit Final Ballot</button>
+    </div>
+  {% endif %}
+</div>
+
+<div class="team-tabs" id="team-tabs">
+  {% for team in teams %}
+    <button
+      type="button"
+      class="team-tab {% if loop.first %}active{% endif %}"
+      data-team-filter="{{ team.id }}"
+    >
+      <span>#{{ team.presentation_order }} {{ team.name }}</span>
+      <span class="font-mono" style="font-size:0.75rem; opacity:0.85;" data-team-count="{{ team.id }}">0/{{ team.members|length }}</span>
+    </button>
+  {% endfor %}
+  <button type="button" class="team-tab" data-team-filter="all">Show All 6 Teams</button>
+</div>
+
+<div id="teams-container">
+  {% for team in teams %}
+    <section
+      class="team-voting-section"
+      data-team-section="{{ team.id }}"
+      style="{% if not loop.first %}display:none;{% endif %} margin-bottom:2.2rem;"
+    >
+      <div class="glass-card card-pad" style="margin-bottom:1.25rem; border-color:var(--border-violet);">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.75rem;">
+          <div>
+            <span class="order-badge">Presentation #{{ team.presentation_order }} of 6 • Team #{{ team.team_number }}</span>
+            <h2 style="font-size:1.65rem; margin-top:0.55rem;">{{ team.name }}</h2>
+            <p style="color:var(--text-secondary); margin:0.25rem 0 0;">Topic: {{ team.topic }}</p>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            {% if not loop.first %}
+              <button type="button" class="btn btn-glass btn-sm" data-jump-team="{{ teams[loop.index0 - 1].id }}">&larr; Prev Team</button>
+            {% endif %}
+            {% if not loop.last %}
+              <button type="button" class="btn btn-glass btn-sm" data-jump-team="{{ teams[loop.index0 + 1].id }}">Next Team &rarr;</button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        {% for member in team.members %}
+          {% set existing = ratings_map.get(member.id, {}) %}
+          <article class="member-rating-card" data-member-card="{{ member.id }}" data-team-id="{{ team.id }}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.9rem;">
+              <div style="display:flex; align-items:center; gap:0.65rem;">
+                <span class="member-num">{{ member.member_slot }}</span>
+                <div>
+                  <h3 style="font-size:1.12rem;">{{ member.name }}</h3>
+                  <div style="font-size:0.78rem; color:var(--text-muted);">{{ member.role or 'Team Member' }}</div>
+                </div>
+              </div>
+              <span class="status-pill" style="font-size:0.7rem;" data-member-badge="{{ member.id }}">Incomplete</span>
+            </div>
+
+            <div>
+              {% for c_key, c_label in criteria %}
+                {% set val = existing.get(c_key) %}
+                <div class="criterion-row" data-member-id="{{ member.id }}" data-criterion="{{ c_key }}">
+                  <span class="criterion-label">{{ c_label }}</span>
+                  <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <div class="star-group" role="radiogroup" aria-label="{{ member.name }} - {{ c_label }}">
+                      {% for star in range(1, 6) %}
+                        <button
+                          type="button"
+                          class="star-btn {% if val and star <= val %}active{% endif %}"
+                          data-star="{{ star }}"
+                          aria-label="{{ star }} star{% if star > 1 %}s{% endif %}"
+                          {% if not is_editable %}disabled{% endif %}
+                        >
+                          <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2.25l2.95 6.08 6.71.97-4.86 4.73 1.15 6.68L12 17.56l-5.95 3.15 1.15-6.68L2.34 9.3l6.71-.97L12 2.25z"/>
+                          </svg>
+                        </button>
+                      {% endfor %}
+                    </div>
+                    <span class="score-readout" data-readout>{{ (val ~ '/5') if val else '—/5' }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+</div>
+
+<!-- Review & Confirm Modal -->
+<div class="modal-backdrop" id="review-modal" aria-hidden="true">
+  <div class="modal-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem;">
+      <div>
+        <div style="font-size:0.75rem; color:var(--gold-soft); text-transform:uppercase; letter-spacing:0.1em; font-weight:700;">Ballot Verification</div>
+        <h2 style="font-size:1.5rem;">Review Your Ratings</h2>
+      </div>
+      <button type="button" class="btn btn-glass btn-sm" id="close-review-modal">Close</button>
+    </div>
+
+    <div id="review-summary-body" style="display:flex; flex-direction:column; gap:1rem;"></div>
+
+    <div style="display:flex; justify-content:flex-end; gap:0.75rem; margin-top:1.5rem; padding-top:1rem; border-top:1px solid var(--border-subtle);">
+      <button type="button" class="btn btn-glass" id="modal-cancel-btn">Keep Editing</button>
+      <button type="button" class="btn btn-primary" id="modal-confirm-submit-btn">Confirm &amp; Lock Ballot</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.ARENA_VOTING_CONFIG = {
+    isEditable: {{ 'true' if is_editable else 'false' }},
+    criteria: {{ criteria | tojson }},
+    teams: {{ teams | tojson }},
+    initialRatings: {{ ratings_map | tojson }},
+    draftUrl: "{{ url_for('main.api_save_draft') }}",
+    submitUrl: "{{ url_for('main.api_submit_ballot') }}"
+  };
+</script>
+<script src="{{ url_for('static', filename='js/voting.js') }}?v=3"></script>
+{% endblock %}
