@@ -73,6 +73,19 @@ class_arena/
 
 In the Organiser Dashboard (`/organiser`), under **Erase Data & Start Revoting**, type `RESET` and click **Erase All Data & Start Revoting** to clear all previous ratings, ballots, audience check-ins, and published results while preserving your teams and members—and immediately open voting for a fresh round.
 
+## Deploying to Render
+
+1. Push this directory (`class_arena/`) to a GitHub repository.
+2. On [Render](https://render.com), either select **New → Blueprint** (uses `render.yaml`) or **New → Web Service** with:
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `gunicorn -c gunicorn.conf.py run:app`
+3. Set production environment variables in Render:
+   - `CLASS_ARENA_SECRET_KEY` (long random string)
+   - `CLASS_ARENA_MOBILE_PEPPER` (long random string)
+   - `SESSION_COOKIE_SECURE=true`
+   - `ORGANISER_USERNAME` and `ORGANISER_PASSWORD`
+   - *(Optional)* Attach a Render Persistent Disk and set `CLASS_ARENA_DB_PATH=/var/data/class_arena.db` so SQLite data persists across restarts.
+
 ## Scoring Formula
 
 - Only **submitted** ballots (all 36 members × 5 criteria = 180 ratings) are included.

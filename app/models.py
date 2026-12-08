@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import os
 import sqlite3
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
@@ -23,8 +24,12 @@ def utc_now_iso() -> str:
 
 def get_db() -> sqlite3.Connection:
     if "db" not in g:
+        db_path = current_app.config["DATABASE_PATH"]
+        db_dir = os.path.dirname(os.path.abspath(db_path))
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
         conn = sqlite3.connect(
-            current_app.config["DATABASE_PATH"],
+            db_path,
             detect_types=sqlite3.PARSE_DECLTYPES,
             timeout=15.0,
         )

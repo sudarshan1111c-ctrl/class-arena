@@ -1,6 +1,7 @@
 import hmac
 import secrets
 from flask import Flask, abort, request, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from app.models import close_db, get_db, get_event_settings, init_db
 from app.sms import is_sms_configured
@@ -17,6 +18,7 @@ def generate_csrf_token() -> str:
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(config_class)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     app.teardown_appcontext(close_db)
     init_db(app)
